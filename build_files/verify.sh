@@ -44,6 +44,7 @@ missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 
 # No third-party build repos may leak into the image.
 grep -rlsE 'manuelschneid3r|scottames' /etc/yum.repos.d && fail "build-only repo files left in /etc/yum.repos.d"
+rpmkeys --list | grep -E 'manuelschneid3r|scottames' && fail "build-only repo signing keys left in the rpm keyring"
 
 # Local cluster: k3d's rootful Podman socket, kube.internal DNS, DNS over TLS.
 for unit in podman.socket podman-clean-transient.service kube-internal-dns.service; do

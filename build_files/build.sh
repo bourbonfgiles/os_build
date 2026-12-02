@@ -21,6 +21,8 @@ dnf5 -y install "${PACKAGES[@]}"
 
 dnf5 -y copr disable scottames/ghostty
 rm -f /etc/yum.repos.d/albert.repo /etc/yum.repos.d/_copr:copr.fedorainfracloud.org:scottames:ghostty.repo
+# Their signing keys go too; Fedora's and Bazzite's stay.
+rpmkeys --list | awk '/manuelschneid3r|scottames/ {print $1}' | xargs -r rpmkeys --delete
 
 # Albert starts with every login.
 install -Dm0644 /usr/share/applications/albert.desktop /etc/xdg/autostart/albert.desktop
