@@ -14,7 +14,7 @@
     },
     {
       // rpm-ostree only verifies cosign's old bundle format; never bump it unreviewed.
-      "matchPackageNames": ["sigstore/cosign-installer"],
+      "matchPackageNames": ["sigstore/cosign-installer", "sigstore/cosign"],
       "automerge": false
     }
   ]
