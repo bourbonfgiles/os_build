@@ -50,6 +50,8 @@ rpmkeys --list | grep -E 'manuelschneid3r|scottames' && fail "build-only repo si
 for unit in podman.socket podman-clean-transient.service kube-internal-dns.service; do
   systemctl is-enabled -q "$unit" || fail "$unit is not enabled: the k3d cluster or kube.internal will not work"
 done
+grep -qF '10.89.0.250' /usr/lib/systemd/system/kube-internal-dns.service ||
+  fail "kube-internal-dns.service doesn't point at 10.89.0.250: kube.internal won't reach the cluster's BIND"
 [[ -f /usr/lib/systemd/resolved.conf.d/dns-over-tls.conf ]] || fail "DNS-over-TLS drop-in missing"
 jq -e '.name == "podman" and .dns_enabled' /etc/containers/networks/podman.json >/dev/null ||
   fail "default podman network has no DNS: rootful containers query Cloudflare in plain text"
