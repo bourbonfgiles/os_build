@@ -96,12 +96,18 @@ jobs:
           TAGS: ${{ steps.tags.outputs.tags }}
         run: |
           set -euxo pipefail
-          # Each push can give a different manifest digest; sign the one bootc pulls.
+          # Each push can give a different manifest digest. All are signed, so
+          # any tag deploys under the signature policy. latest goes last.
+          digests=()
+          push() {
+            podman push --digestfile=/tmp/digestfile "${IMAGE_NAME}:$1" "${IMAGE_REGISTRY}/${IMAGE_NAME}:$1"
+            digests+=("$(< /tmp/digestfile)")
+          }
           for tag in ${TAGS}; do
-            [[ ${tag} == latest ]] || podman push "${IMAGE_NAME}:${tag}" "${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}"
+            [[ ${tag} == latest ]] || push "${tag}"
           done
-          podman push --digestfile=/tmp/digestfile "${IMAGE_NAME}:latest" "${IMAGE_REGISTRY}/${IMAGE_NAME}:latest"
-          echo "digest=$(< /tmp/digestfile)" >> "$GITHUB_OUTPUT"
+          push latest
+          echo "digests=$(printf '%s\n' "${digests[@]}" | sort -u | xargs)" >> "$GITHUB_OUTPUT"
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
@@ -114,8 +120,11 @@ jobs:
         env:
           COSIGN_EXPERIMENTAL: false
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
-          DIGEST: ${{ steps.push-image.outputs.digest }}
+          DIGESTS: ${{ steps.push-image.outputs.digests }}
         run: |
+          set -euo pipefail
           # rpm-ostree only verifies the old bundle format:
           # https://github.com/coreos/rpm-ostree/issues/5509
-          cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          for digest in ${DIGESTS}; do
+            cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
+          done
