@@ -25,7 +25,7 @@ flowchart LR
 | `build_files/packages` | Packages added to the base |
 | `build_files/build.sh` | Installs `packages` from build-only repos, Albert autostart, enables units, removes Cockpit, adds the signature policy |
 | `build_files/verify.sh` | Fails the build if the image wouldn't boot, verify updates, or ship what it should |
-| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, k3d logging, `kube.internal` DNS |
+| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, k3d logging, `kube.internal` DNS |
 | `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push and sign the `latest` digest |
 | `.github/renovate.json5` | Bumps the base digest, automerges on green |
 
@@ -81,6 +81,7 @@ Start with `sudo bootc status` and `journalctl -u uupd -b`.
 | CI: `Lint warning:` / `Lint error:` | Files left in `/run`, `/tmp` or `/var` | `tmpfs` mount for that path in the `Containerfile` |
 | `Cannot connect to the Docker daemon` | `podman.socket` down, or not in `wheel` | `systemctl status podman.socket` |
 | `*.kube.internal` doesn't resolve | Cluster down or unit failed | `kube-up`, `systemctl status kube-internal-dns`, `resolvectl status k3d0` |
+| k3d node fails with `creating resolv.conf … no such file`, `podman ps` shows a container "Up" since before the boot | Something created `/run/libpod/alive` before Podman reset its state (`bootc upgrade` does) | `sudo systemctl stop podman.service podman.socket && sudo rm /run/libpod/alive && sudo podman ps -a && sudo systemctl start podman.socket` |
 | Rootful container's `/etc/resolv.conf` lists `1.1.1.1` | `/etc/containers/networks/podman.json` missing or edited | Restore from `system_files/`, `sudo systemctl restart podman.socket` |
 | No update for over a week | CI failing, Renovate stopped, workflow disabled | Actions tab, Renovate's dashboard issue |
 | `A signature was required, but no signature exists` | Signing step failed | The "Sign container image" step |
