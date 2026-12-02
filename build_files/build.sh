@@ -25,8 +25,8 @@ rm -f /etc/yum.repos.d/albert.repo /etc/yum.repos.d/_copr:copr.fedorainfracloud.
 # Albert starts with every login.
 install -Dm0644 /usr/share/applications/albert.desktop /etc/xdg/autostart/albert.desktop
 
-# k3d's runtime and kube.internal DNS; config is in system_files.
-systemctl enable podman.socket kube-internal-dns.service
+# k3d's runtime, its state reset at boot, and kube.internal DNS; config is in system_files.
+systemctl enable podman.socket podman-clean-transient.service kube-internal-dns.service
 
 # No Cockpit. ujust's recipe stays because ujust's justfile imports it.
 rm -f /usr/lib/systemd/system/cockpit.service /usr/share/containers/systemd/cockpit-container.container
