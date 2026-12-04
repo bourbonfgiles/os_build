@@ -1,21 +1,12 @@
 # os_build
 
-`ghcr.io/bourbonfgiles/os_build:latest`: Bazzite GNOME (NVIDIA open) as a cosign-signed [bootc](https://bootc.dev) image, with Albert, Ghostty, eBPF tooling and the host side of the [dotfiles](https://github.com/bourbonfgiles/dotfiles) k3d cluster.
+`ghcr.io/bourbonfgiles/os_build:latest`: Bazzite GNOME (NVIDIA open) as a cosign-signed [bootc](https://bootc.dev) image, with Albert, Ghostty, eBPF tooling and the host side of the [dotfiles](https://github.com/bourbonfgiles/dotfiles) k3d cluster. The platform on that cluster is [kube_local](https://github.com/bourbonfgiles/kube_local).
 
-| Repo | Owns |
-|---|---|
-| `os_build` | The OS: packages, system config, signature policy |
-| [`dotfiles`](https://github.com/bourbonfgiles/dotfiles) | `$HOME`, Homebrew, Flatpaks, GNOME settings, the k3d cluster |
-| [`kube_local`](https://github.com/bourbonfgiles/kube_local) | The cluster platform |
+![Three repos, one machine: os_build is the bootc image (packages, system config, signing); dotfiles is chezmoi ($HOME, Homebrew, Flatpaks, the k3d cluster); kube_local is the cluster platform, run by Flux](docs/images/repos.svg)
 
-```mermaid
-flowchart LR
-  ren["Renovate<br/>Bazzite digest"] --> ci
-  pr["PR"] --> ci
-  cron["Weekly cron"] --> ci
-  ci["CI<br/>build.sh → verify.sh → lint"] -->|main| push["Push + sign"]
-  push --> uupd["uupd: bootc upgrade<br/>applies on reboot"]
-```
+**The image is the OS: change it by pull request, and every machine updates itself from the signed build.**
+
+![From a change to your machine: Renovate, a pull request or the weekly cron starts CI (build.sh, verify.sh, bootc container lint); on main every tag is pushed and each digest signed with cosign; uupd runs bootc upgrade, applied on the next reboot](docs/images/updates.svg)
 
 ## Files
 
@@ -43,11 +34,41 @@ flowchart LR
 | Update now | `sudo bootc upgrade` |
 | Roll back | `sudo bootc rollback`, or the previous GRUB entry |
 | Fedora 46 | PR `stable-45` → `stable-46`. Red usually means Albert's OBS has no `Fedora_46` build yet |
-| Rotate the cosign key | Add the new key beside the old (`keyPaths`), build, swap `SIGNING_SECRET`, build, drop the old key |
-| Cosign key lost | `cosign generate-key-pair`; new `cosign.pub` in the repo root and `system_files/etc/pki/containers/os_build.pub`; `gh secret set SIGNING_SECRET < cosign.key`; merge. Each machine rejects the new signature, so repeat install step 3. Keep `cosign.key` offline, never in the repo |
-| Cosign key leaked | `sudo systemctl disable --now uupd.timer` on each machine. Rotate as for a lost key, at once. Check the GHCR package versions and Actions runs for images CI didn't build. Repeat install step 3 only for a digest you've traced to your own run, then re-enable the timer |
+
+## Cosign key
+
+The key in `SIGNING_SECRET` signs every image; each machine trusts the public
+half in `system_files/etc/pki/containers/os_build.pub`.
+
+### Rotate
+
+1. Add the new public key beside the old (`keyPaths`), and build.
+2. Swap `SIGNING_SECRET` for the new private key, and build.
+3. Drop the old key.
+
+### Lost
+
+1. `cosign generate-key-pair`.
+2. Put the new `cosign.pub` in the repo root and in
+   `system_files/etc/pki/containers/os_build.pub`.
+3. `gh secret set SIGNING_SECRET < cosign.key`, then merge.
+4. Each machine rejects the new signature, so repeat install steps 3 and 4.
+
+> [!IMPORTANT]
+> Keep `cosign.key` offline, never in the repo.
+
+### Leaked
+
+1. `sudo systemctl disable --now uupd.timer` on each machine.
+2. Rotate as for a lost key, at once.
+3. Check the GHCR package versions and Actions runs for images CI didn't
+   build.
+4. Repeat install steps 3 and 4 only for a digest you've traced to your own run,
+   then re-enable the timer.
 
 ## Install
+
+![Installing on a new machine: the Bazzite GNOME NVIDIA ISO on the system disk only, enrol the Secure Boot key, verify, pin and switch, enforce signatures after the reboot, then dotfiles' bootstrap.sh](docs/images/install.svg)
 
 1. Bazzite GNOME NVIDIA ISO, installed to the system disk only.
 
@@ -57,18 +78,20 @@ flowchart LR
 2. Enrol the Secure Boot key at the MOK screen.
 3. Pin stock Bazzite as a fallback, then switch:
 
-   ```
+   ```bash
    cosign verify --key cosign.pub ghcr.io/bourbonfgiles/os_build:latest
    sudo ostree admin pin 0
    sudo bootc switch --apply ghcr.io/bourbonfgiles/os_build:latest
    ```
 
-   This switch can't verify: Bazzite's policy doesn't know this key yet, so `cosign verify` is the check. After the reboot, enforce signatures:
+   This switch can't verify: Bazzite's policy doesn't know this key yet, so `cosign verify` is the check.
 
-   ```
+4. After the reboot, enforce signatures:
+
+   ```bash
    sudo bootc switch --enforce-container-sigpolicy ghcr.io/bourbonfgiles/os_build:latest
    ```
-4. Run `dotfiles`' `bootstrap.sh`.
+5. Run `dotfiles`' `bootstrap.sh`.
 
 ## Troubleshooting
 
@@ -85,5 +108,10 @@ Start with `sudo bootc status` and `journalctl -u uupd -b`.
 | Rootful container's `/etc/resolv.conf` lists `1.1.1.1` | `/etc/containers/networks/podman.json` missing or edited | Restore from `system_files/`, `sudo systemctl restart podman.socket` |
 | No update for over a week | CI failing, Renovate stopped, workflow disabled | Actions tab, Renovate's dashboard issue |
 | `A signature was required, but no signature exists` | Signing step failed | The "Sign container image" step |
-| `cryptographic signature verification failed` | `SIGNING_SECRET` doesn't match the image's public key | Rotate as above |
+| `cryptographic signature verification failed` | `SIGNING_SECRET` doesn't match the image's public key | [Rotate the cosign key](#rotate) |
 | Boots but GPU or a game is broken | Base or package regression | `sudo bootc rollback`; diff `rpm -qa` between deployments |
+
+## Diagrams
+
+SVGs in `docs/images/`, generated by `docs/images/cards.py`. Edit the text
+there and run `python3 docs/images/cards.py`.
