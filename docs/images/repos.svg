@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 168" width="900" height="168" role="img" aria-labelledby="t">
+  <title id="t">Three repos, one machine</title>
+  <style>
+    .frame { fill: none; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .done { fill: #dafbe1; stroke: #aceebb; }
+    .warn { fill: #fff8c5; stroke: #eac54f; }
+    .chip { fill: none; stroke: #d0d7de; }
+    .pick { fill: #0969da; stroke: #0969da; }
+    .head { fill: #1f2328; font: 600 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .title { fill: #1f2328; font: 600 18px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .ctrl { fill: #0969da; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .desc { fill: #59636e; font: 14px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .chipt { fill: #59636e; font: 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .pickt { fill: #ffffff; font: 600 14px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .arrow { stroke: #59636e; stroke-width: 1.5; fill: none; }
+    .tip { fill: #59636e; }
+    .c { text-anchor: middle; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #3d444d; }
+      .card { fill: #151b23; stroke: #3d444d; }
+      .done { fill: #12261e; stroke: #1f4a33; }
+      .warn { fill: #272115; stroke: #4d3f1a; }
+      .chip { stroke: #3d444d; }
+      .pick { fill: #1f6feb; stroke: #1f6feb; }
+      .head, .title { fill: #f0f6fc; }
+      .ctrl { fill: #4493f8; }
+      .desc, .chipt { fill: #9198a1; }
+      .arrow { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+    }
+  </style>
+
+  <rect class="frame" x="1" y="1" width="898" height="166" rx="14"/>
+  <text class="head" x="24" y="36">Three repos, one machine</text>
+  <rect class="card" x="24.0" y="60" width="273.3333333333333" height="84" rx="10"/>
+  <text class="title c" x="160.66666666666666" y="88">os_build</text>
+  <text class="ctrl c" x="160.66666666666666" y="110">bootc image</text>
+  <text class="desc c" x="160.66666666666666" y="130">Packages, system config, signing</text>
+  <rect class="card" x="313.3333333333333" y="60" width="273.3333333333333" height="84" rx="10"/>
+  <text class="title c" x="450.0" y="88">dotfiles</text>
+  <text class="ctrl c" x="450.0" y="110">chezmoi</text>
+  <text class="desc c" x="450.0" y="130">$HOME, brew, Flatpaks, k3d</text>
+  <rect class="card" x="602.6666666666666" y="60" width="273.3333333333333" height="84" rx="10"/>
+  <text class="title c" x="739.3333333333333" y="88">kube_local</text>
+  <text class="ctrl c" x="739.3333333333333" y="110">Flux</text>
+  <text class="desc c" x="739.3333333333333" y="130">The cluster platform</text>
+</svg>
