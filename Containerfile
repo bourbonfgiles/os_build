@@ -2,7 +2,7 @@ FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 
-FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable-45@sha256:4427d0df719533bb50bdbfa26f353e31f0911b89a07599ea5e5807933219479b
+FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable-45@sha256:36b5a82619cf418794f95920617a022a8bf9aa3b233de53cc7481ebf28b61d60
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
