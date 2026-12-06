@@ -38,6 +38,10 @@ grep -q '/nvidia\.ko' /tmp/files ||
 modinfo -k "$kver" ntsync >/dev/null 2>&1 || fail "kernel $kver has no ntsync module"
 grep -qx ntsync /usr/lib/modules-load.d/ntsync.conf || fail "ntsync is not loaded at boot"
 
+# k3d on rootful Podman exhausts root's inotify instances at Fedora's 128.
+grep -qx 'fs.inotify.max_user_instances = 8192' /usr/lib/sysctl.d/60-inotify.conf ||
+  fail "inotify instance limit not raised: sudo fails with \"Too many open files\" once k3d runs"
+
 # BCC compiles against the running kernel's headers.
 [[ $(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-devel-matched 2>/dev/null) == "$kver" ]] ||
   fail "kernel-devel-matched does not match kernel $kver: BCC tools will not compile"
