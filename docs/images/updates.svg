@@ -35,7 +35,7 @@
   <text class="head" x="24" y="36">From a change to your machine</text>
   <rect class="card" x="24.0" y="60" width="273.3333333333333" height="84" rx="10"/>
   <text class="title c" x="160.66666666666666" y="88">Renovate</text>
-  <text class="ctrl c" x="160.66666666666666" y="110">Bazzite digest</text>
+  <text class="ctrl c" x="160.66666666666666" y="110">base image digests</text>
   <text class="desc c" x="160.66666666666666" y="130">Automerges on green</text>
   <rect class="card" x="313.3333333333333" y="60" width="273.3333333333333" height="84" rx="10"/>
   <text class="title c" x="450.0" y="88">Pull request</text>

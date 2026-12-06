@@ -45,7 +45,7 @@ jobs:
           sha=$(git rev-parse --short HEAD)
           podman build --pull=newer --file Containerfile --tag "${IMAGE_NAME}:latest" \
             --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --label "org.opencontainers.image.description=Bazzite GNOME NVIDIA with extra packages" \
+            --label "org.opencontainers.image.description=Fedora Silverblue with NVIDIA, Hyprland and extra packages" \
             --label "org.opencontainers.image.title=${IMAGE_NAME}" \
             --label "org.opencontainers.image.vendor=bourbonfgiles" \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}/blob/${sha}/Containerfile" \

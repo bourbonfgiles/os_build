@@ -1,6 +1,6 @@
 # os_build
 
-`ghcr.io/bourbonfgiles/os_build:latest`: Bazzite GNOME (NVIDIA open) as a cosign-signed [bootc](https://bootc.dev) image, with Albert, Ghostty, eBPF tooling and the host side of the [dotfiles](https://github.com/bourbonfgiles/dotfiles) k3d cluster. The platform on that cluster is [kube_local](https://github.com/bourbonfgiles/kube_local).
+`ghcr.io/bourbonfgiles/os_build:latest`: Fedora Silverblue with NVIDIA's open driver as a cosign-signed [bootc](https://bootc.dev) image: GNOME and Hyprland, native Steam, Albert, Ghostty, eBPF tooling and the host side of the [dotfiles](https://github.com/bourbonfgiles/dotfiles) k3d cluster. The platform on that cluster is [kube_local](https://github.com/bourbonfgiles/kube_local).
 
 ![Three repos, one machine: os_build is the bootc image (packages, system config, signing); dotfiles is chezmoi ($HOME, Homebrew, Flatpaks, the k3d cluster); kube_local is the cluster platform, run by Flux](docs/images/repos.svg)
 
@@ -12,17 +12,18 @@
 
 | File | Does |
 |---|---|
-| `Containerfile` | `FROM bazzite-gnome-nvidia-open:stable-45` (digest-pinned), runs `build.sh`, `verify.sh`, `bootc container lint` |
+| `Containerfile` | `FROM silverblue-main:45` with NVIDIA from `akmods-nvidia-open:main-45` (both digest-pinned), runs `build.sh`, `verify.sh`, `bootc container lint` |
 | `build_files/packages` | Packages added to the base |
-| `build_files/build.sh` | Installs `packages` from build-only repos, Albert autostart, enables units, removes Cockpit, adds the signature policy |
+| `build_files/build.sh` | Installs NVIDIA, then `packages` from build-only repos; removes Firefox, GNOME Software and the first-boot screens; Albert autostart; enables units and `uupd`; adds the signature policy; rebuilds the initramfs |
 | `build_files/verify.sh` | Fails the build if the image wouldn't boot, verify updates, or ship what it should |
-| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS |
+| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton) |
 | `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push every tag and sign each digest |
-| `.github/renovate.json5` | Bumps the base digest, automerges on green |
+| `.github/renovate.json5` | Bumps both base digests in one PR, automerges on green |
 
 ## Rules
 
-- Third-party repos exist only during the build. Albert's OBS repo uses `Fedora_$releasever`, never Rawhide.
+- Repos `build.sh` adds exist only during the build: Albert's OBS repo (`Fedora_$releasever`, never Rawhide), the Ghostty, Hyprland (`lionheartp/Hyprland`) and `ublue-os/packages` (uupd) COPRs, and negativo17's Steam repo. The base's own repos (negativo17 multimedia, Universal Blue's) stay.
+- The base and NVIDIA images move together: `nvidia.ko` is built for one exact kernel.
 - The image is trusted by its cosign key; the default policy stays `reject`.
 - Steam stays native.
 
@@ -33,7 +34,7 @@
 | Add or remove a package | Edit `build_files/packages` → PR → merge |
 | Update now | `sudo bootc upgrade` |
 | Roll back | `sudo bootc rollback`, or the previous GRUB entry |
-| Fedora 46 | PR `stable-45` → `stable-46`. Red usually means Albert's OBS has no `Fedora_46` build yet |
+| Fedora 46 | PR both `45` tags → `46` (`silverblue-main:46`, `akmods-nvidia-open:main-46`). Red usually means Albert's OBS or a COPR has no Fedora 46 build yet |
 
 ## Cosign key
 
@@ -68,15 +69,14 @@ half in `system_files/etc/pki/containers/os_build.pub`.
 
 ## Install
 
-![Installing on a new machine: the Bazzite GNOME NVIDIA ISO on the system disk only, enrol the Secure Boot key, verify, pin and switch, enforce signatures after the reboot, then dotfiles' bootstrap.sh](docs/images/install.svg)
+![Installing on a new machine: the Fedora Silverblue ISO on the system disk only, verify, pin and switch, enforce signatures after the reboot, enrol the NVIDIA module key, then dotfiles' bootstrap.sh](docs/images/install.svg)
 
-1. Bazzite GNOME NVIDIA ISO, installed to the system disk only.
+1. Fedora Silverblue ISO, installed to the system disk only.
 
    > [!CAUTION]
    > Leave the data drive unticked and never choose "reclaim space". Check with `lsblk -o NAME,SIZE,FSTYPE,MODEL` in the live session.
 
-2. Enrol the Secure Boot key at the MOK screen.
-3. Pin stock Bazzite as a fallback, then switch:
+2. Pin stock Silverblue as a fallback, then switch:
 
    ```bash
    cosign verify --key cosign.pub ghcr.io/bourbonfgiles/os_build:latest
@@ -84,13 +84,22 @@ half in `system_files/etc/pki/containers/os_build.pub`.
    sudo bootc switch --apply ghcr.io/bourbonfgiles/os_build:latest
    ```
 
-   This switch can't verify: Bazzite's policy doesn't know this key yet, so `cosign verify` is the check.
+   This switch can't verify: stock Silverblue's policy doesn't know this key yet, so `cosign verify` is the check.
 
-4. After the reboot, enforce signatures:
+3. After the reboot, enforce signatures:
 
    ```bash
    sudo bootc switch --enforce-container-sigpolicy ghcr.io/bourbonfgiles/os_build:latest
    ```
+
+4. Enrol the key that signs the NVIDIA module. Fedora's kernel boots without it, but Secure Boot refuses `nvidia.ko` until it's enrolled:
+
+   ```bash
+   sudo mokutil --import /etc/pki/akmods/certs/akmods-ublue.der
+   ```
+
+   Pick a one-time password, reboot, and at the blue MOK screen choose Enroll MOK and enter it.
+
 5. Run `dotfiles`' `bootstrap.sh`.
 
 ## Troubleshooting
@@ -109,7 +118,11 @@ Start with `sudo bootc status` and `journalctl -u uupd -b`.
 | No update for over a week | CI failing, Renovate stopped, workflow disabled | Actions tab, Renovate's dashboard issue |
 | `A signature was required, but no signature exists` | Signing step failed | The "Sign container image" step |
 | `cryptographic signature verification failed` | `SIGNING_SECRET` doesn't match the image's public key | [Rotate the cosign key](#rotate) |
-| Boots but GPU or a game is broken | Base or package regression | `sudo bootc rollback`; diff `rpm -qa` between deployments |
+| CI: `VERIFY FAILED: no nvidia.ko for kernel …` | Renovate's PR has a base digest whose kernel the NVIDIA image hasn't caught up with | Wait for the next `akmods-nvidia-open` build; Renovate updates the same PR |
+| No GPU driver: `nvidia-smi` fails, `dmesg` shows `Key was rejected by service` | Universal Blue's module key isn't enrolled | Install step 4 |
+| Hyprland login returns to GDM | A config error in `~/.config/hypr/hyprland.lua` | Log in to GNOME, run `Hyprland --verify-config` |
+| Proton game slower than before | `/dev/ntsync` missing | `lsmod \| grep ntsync`; `sudo modprobe ntsync` |
+| Boots but GPU or a game is broken | Base or package regression | Fix forward; `sudo bootc rollback` gets you running meanwhile; diff `rpm -qa` between deployments |
 
 ## Diagrams
 
