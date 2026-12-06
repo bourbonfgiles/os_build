@@ -16,7 +16,7 @@
 | `build_files/packages` | Packages added to the base |
 | `build_files/build.sh` | Installs NVIDIA, then `packages` from build-only repos; removes Firefox, GNOME Software and the first-boot screens; Albert autostart; enables units and `uupd`; adds the signature policy; rebuilds the initramfs |
 | `build_files/verify.sh` | Fails the build if the image wouldn't boot, verify updates, or ship what it should |
-| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton) |
+| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton), inotify instance limit raised (k3d) |
 | `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push every tag and sign each digest |
 | `.github/renovate.json5` | Bumps both base digests in one PR, automerges on green |
 
@@ -121,6 +121,7 @@ Start with `sudo bootc status` and `journalctl -u uupd -b`.
 | CI: `VERIFY FAILED: no nvidia.ko for kernel …` | Renovate's PR has a base digest whose kernel the NVIDIA image hasn't caught up with | Wait for the next `akmods-nvidia-open` build; Renovate updates the same PR |
 | No GPU driver: `nvidia-smi` fails, `dmesg` shows `Key was rejected by service` | Universal Blue's module key isn't enrolled | Install step 4 |
 | Hyprland login returns to GDM | A config error in `~/.config/hypr/hyprland.lua` | Log in to GNOME, run `Hyprland --verify-config` |
+| `sudo` prints "Too many open files" broadcasts while k3d runs | Root's inotify instances exhausted (`fs.inotify.max_user_instances` 128) | `sysctl fs.inotify.max_user_instances` should be 8192; `sudo sysctl -w fs.inotify.max_user_instances=8192` |
 | Proton game slower than before | `/dev/ntsync` missing | `lsmod \| grep ntsync`; `sudo modprobe ntsync` |
 | Boots but GPU or a game is broken | Base or package regression | Fix forward; `sudo bootc rollback` gets you running meanwhile; diff `rpm -qa` between deployments |
 
