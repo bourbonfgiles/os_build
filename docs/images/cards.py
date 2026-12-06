@@ -199,7 +199,7 @@ flow('repos', 'Three repos, one machine', [
      ('kube_local', 'Flux', 'The cluster platform', C)],
 ])
 flow('updates', 'From a change to your machine', [
-    [('Renovate', 'Bazzite digest', 'Automerges on green', C),
+    [('Renovate', 'base image digests', 'Automerges on green', C),
      ('Pull request', 'your change', 'Built and checked, not pushed', C),
      ('Weekly cron', 'schedule', 'Rebuilds every week', C)],
     ('1. CI', '.github/workflows/build.yml', 'build.sh, verify.sh, bootc container lint, rechunk', C),
@@ -207,9 +207,9 @@ flow('updates', 'From a change to your machine', [
     ('3. uupd', 'bootc upgrade', 'Pulls the signed image; it applies on the next reboot', D),
 ])
 flow('install', 'Installing on a new machine', [
-    ('1. Bazzite GNOME NVIDIA ISO', 'system disk only', 'Leave the data drive unticked; never "reclaim space"', X),
-    ('2. Enrol the Secure Boot key', 'MOK screen', 'On the first boot', C),
-    ('3. Verify, pin, switch', 'cosign verify, ostree admin pin 0, bootc switch', 'Stock Bazzite stays as a fallback', C),
-    ('4. Enforce signatures', 'bootc switch --enforce-container-sigpolicy', 'After the reboot', C),
+    ('1. Fedora Silverblue ISO', 'system disk only', 'Leave the data drive unticked; never "reclaim space"', X),
+    ('2. Verify, pin, switch', 'cosign verify, ostree admin pin 0, bootc switch', 'Stock Silverblue stays as a fallback', C),
+    ('3. Enforce signatures', 'bootc switch --enforce-container-sigpolicy', 'After the reboot', C),
+    ('4. Enrol the NVIDIA module key', 'mokutil --import, MOK screen', 'Until then the desktop runs without the GPU driver', C),
     ('5. dotfiles', 'bootstrap.sh', '$HOME, Homebrew, Flatpaks and the k3d cluster', D),
 ])

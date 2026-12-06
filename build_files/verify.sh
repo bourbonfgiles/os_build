@@ -28,23 +28,36 @@ compgen -G '/usr/lib/systemd/system/*.wants/systemd-cryptsetup@*' >/dev/null &&
 # NVIDIA: the kernel module must match the image's kernel.
 rpm -q kmod-nvidia >/dev/null || fail "kmod-nvidia missing: no NVIDIA driver"
 [[ -n $(find "/usr/lib/modules/$kver" -name 'nvidia.ko*' -print -quit) ]] ||
-  fail "no nvidia.ko for kernel $kver: the NVIDIA module does not match the kernel"
+  fail "no nvidia.ko for kernel $kver: the base and akmods digests have different kernels"
+[[ $(rpm -q --qf '%{VERSION}' kmod-nvidia) == $(rpm -q --qf '%{VERSION}' nvidia-driver) ]] ||
+  fail "kmod-nvidia and nvidia-driver versions differ: the GPU will not initialise"
+grep -q '/nvidia\.ko' /tmp/files ||
+  fail "initramfs lacks nvidia.ko: no early KMS, so the LUKS prompt and GDM may not show"
+
+# Windows games: Proton uses /dev/ntsync, which needs the module loaded at boot.
+modinfo -k "$kver" ntsync >/dev/null 2>&1 || fail "kernel $kver has no ntsync module"
+grep -qx ntsync /usr/lib/modules-load.d/ntsync.conf || fail "ntsync is not loaded at boot"
 
 # BCC compiles against the running kernel's headers.
 [[ $(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-devel-matched 2>/dev/null) == "$kver" ]] ||
   fail "kernel-devel-matched does not match kernel $kver: BCC tools will not compile"
 
-# Added packages, plus Steam from the base.
-for package in $(</ctx/packages) steam; do
+# Added packages; the removed ones stay out.
+for package in $(</ctx/packages); do
   rpm -q "$package" >/dev/null || fail "package $package missing"
 done
+for package in firefox gnome-software gnome-tour gnome-initial-setup ublue-os-update-services; do
+  rpm -q "$package" >/dev/null && fail "package $package should have been removed"
+done
+[[ -f /usr/share/wayland-sessions/hyprland.desktop ]] || fail "no Hyprland session: GDM will not offer it"
 missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 [[ $missing -eq 0 ]] || fail "albert has $missing missing libraries"
 [[ -f /etc/xdg/autostart/albert.desktop ]] || fail "albert autostart entry missing"
 
 # No third-party build repos may leak into the image.
-grep -rlsE 'manuelschneid3r|scottames' /etc/yum.repos.d && fail "build-only repo files left in /etc/yum.repos.d"
-rpmkeys --list | grep -E 'manuelschneid3r|scottames' && fail "build-only repo signing keys left in the rpm keyring"
+grep -rlsE 'manuelschneid3r|scottames|lionheartp|ublue-os:packages|fedora-steam' /etc/yum.repos.d &&
+  fail "build-only repo files left in /etc/yum.repos.d"
+rpmkeys --list | grep -E 'manuelschneid3r|scottames|lionheartp' && fail "build-only repo signing keys left in the rpm keyring"
 
 # Local cluster: k3d's rootful Podman socket, kube.internal DNS, DNS over TLS.
 for unit in podman.socket podman-clean-transient.service kube-internal-dns.service; do
@@ -56,8 +69,9 @@ grep -qF '10.89.0.250' /usr/lib/systemd/system/kube-internal-dns.service ||
 jq -e '.name == "podman" and .dns_enabled' /etc/containers/networks/podman.json >/dev/null ||
   fail "default podman network has no DNS: rootful containers query Cloudflare in plain text"
 
-[[ -e /usr/lib/systemd/system/cockpit.service || -e /usr/share/containers/systemd/cockpit-container.container ]] &&
-  fail "Cockpit is in the image"
+# Updates: uupd stages the OS and updates Flatpaks and Homebrew; nothing else may.
+systemctl is-enabled -q uupd.timer || fail "uupd.timer is not enabled: no automatic updates"
+systemctl is-enabled -q rpm-ostreed-automatic.timer && fail "rpm-ostreed-automatic.timer is enabled alongside uupd"
 
 # Updates: this image's signature policy must be valid and point at a real key.
 jq -e --arg img "$IMAGE" '.transports.docker[$img][0].type == "sigstoreSigned"' \

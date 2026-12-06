@@ -34,27 +34,27 @@
   <rect class="frame" x="1" y="1" width="898" height="662" rx="14"/>
   <text class="head" x="24" y="36">Installing on a new machine</text>
   <rect class="warn" x="24.0" y="60" width="852.0" height="84" rx="10"/>
-  <text class="title c" x="450.0" y="88">1. Bazzite GNOME NVIDIA ISO</text>
+  <text class="title c" x="450.0" y="88">1. Fedora Silverblue ISO</text>
   <text class="ctrl c" x="450.0" y="110">system disk only</text>
   <text class="desc c" x="450.0" y="130">Leave the data drive unticked; never &quot;reclaim space&quot;</text>
   <path class="arrow" d="M450.0 152 V170"/>
   <path class="tip" d="M444.0 170 L456.0 170 L450.0 178 Z"/>
   <rect class="card" x="24.0" y="184" width="852.0" height="84" rx="10"/>
-  <text class="title c" x="450.0" y="212">2. Enrol the Secure Boot key</text>
-  <text class="ctrl c" x="450.0" y="234">MOK screen</text>
-  <text class="desc c" x="450.0" y="254">On the first boot</text>
+  <text class="title c" x="450.0" y="212">2. Verify, pin, switch</text>
+  <text class="ctrl c" x="450.0" y="234">cosign verify, ostree admin pin 0, bootc switch</text>
+  <text class="desc c" x="450.0" y="254">Stock Silverblue stays as a fallback</text>
   <path class="arrow" d="M450.0 276 V294"/>
   <path class="tip" d="M444.0 294 L456.0 294 L450.0 302 Z"/>
   <rect class="card" x="24.0" y="308" width="852.0" height="84" rx="10"/>
-  <text class="title c" x="450.0" y="336">3. Verify, pin, switch</text>
-  <text class="ctrl c" x="450.0" y="358">cosign verify, ostree admin pin 0, bootc switch</text>
-  <text class="desc c" x="450.0" y="378">Stock Bazzite stays as a fallback</text>
+  <text class="title c" x="450.0" y="336">3. Enforce signatures</text>
+  <text class="ctrl c" x="450.0" y="358">bootc switch --enforce-container-sigpolicy</text>
+  <text class="desc c" x="450.0" y="378">After the reboot</text>
   <path class="arrow" d="M450.0 400 V418"/>
   <path class="tip" d="M444.0 418 L456.0 418 L450.0 426 Z"/>
   <rect class="card" x="24.0" y="432" width="852.0" height="84" rx="10"/>
-  <text class="title c" x="450.0" y="460">4. Enforce signatures</text>
-  <text class="ctrl c" x="450.0" y="482">bootc switch --enforce-container-sigpolicy</text>
-  <text class="desc c" x="450.0" y="502">After the reboot</text>
+  <text class="title c" x="450.0" y="460">4. Enrol the NVIDIA module key</text>
+  <text class="ctrl c" x="450.0" y="482">mokutil --import, MOK screen</text>
+  <text class="desc c" x="450.0" y="502">Until then the desktop runs without the GPU driver</text>
   <path class="arrow" d="M450.0 524 V542"/>
   <path class="tip" d="M444.0 542 L456.0 542 L450.0 550 Z"/>
   <rect class="done" x="24.0" y="556" width="852.0" height="84" rx="10"/>
