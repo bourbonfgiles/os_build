@@ -35,6 +35,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Maximize build space
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
@@ -52,19 +54,41 @@ jobs:
             --label "org.opencontainers.image.version=latest.$(date +%Y%m%d)-${sha}" \
             .
 
-      # The dotfiles' Hyprland config must load on this image's Hyprland.
+      # The dotfiles' Hyprland config must load on this image's Hyprland. Only a
+      # break this image causes fails the build: if the config fails on the
+      # published image too, the dotfiles are at fault (their own CI checks
+      # them against that image), so it warns and goes on, and base-image
+      # updates aren't held up by a bad dotfiles commit.
       - name: Verify the dotfiles' Hyprland config
+        env:
+          CHEZMOI_VERSION: 2.74.2
+          CHEZMOI_SHA256: 5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb
         run: |
           set -euxo pipefail
           git clone --depth 1 https://github.com/bourbonfgiles/dotfiles "$RUNNER_TEMP/dotfiles"
-          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$RUNNER_TEMP/bin"
+          tarball="chezmoi_${CHEZMOI_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/twpayne/chezmoi/releases/download/v${CHEZMOI_VERSION}/$tarball"
+          echo "${CHEZMOI_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" chezmoi
           : > "$RUNNER_TEMP/empty.toml"
           "$RUNNER_TEMP/bin/chezmoi" --source "$RUNNER_TEMP/dotfiles" --config "$RUNNER_TEMP/empty.toml" \
             execute-template < "$RUNNER_TEMP/dotfiles/home/dot_config/hypr/hyprland.lua.tmpl" > "$RUNNER_TEMP/hyprland.lua"
           # Hyprland refuses to run as root.
-          podman run --rm --pull=never --user 65534:65534 -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp \
-            -v "$RUNNER_TEMP/hyprland.lua:/hyprland.lua:ro" "localhost/${IMAGE_NAME}:latest" \
-            Hyprland --verify-config -c /hyprland.lua
+          verify() {
+            podman run --rm --pull="$1" --user 65534:65534 -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp \
+              -v "$RUNNER_TEMP/hyprland.lua:/hyprland.lua:ro" "$2" \
+              Hyprland --verify-config -c /hyprland.lua
+          }
+          verify never "localhost/${IMAGE_NAME}:latest" && exit 0
+          # A failed pull fails the build, not the dotfiles.
+          podman pull "${IMAGE_REGISTRY}/${IMAGE_NAME}:latest"
+          if verify never "${IMAGE_REGISTRY}/${IMAGE_NAME}:latest"; then
+            echo "::error::The dotfiles' Hyprland config loads on the published image but not on this one"
+            exit 1
+          fi
+          echo "::warning::The dotfiles' Hyprland config fails on the published image too: fix the dotfiles"
 
       # Splits the image into layers by package, so updates download less.
       - name: Rechunk
