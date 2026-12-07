@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Synthwave
+Description=The os_build wallpaper, a streak along the horizon and a neon password box.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/synthwave
+ScriptFile=/usr/share/plymouth/themes/synthwave/synthwave.script

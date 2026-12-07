@@ -75,6 +75,10 @@ glib-compile-resources --sourcedir="$work" --target="$theme" "$work/theme.xml"
 rm -rf "$work"
 dnf5 -y remove glib2-devel
 
+# The boot splash (Theme= in /etc/plymouth/plymouthd.conf), on the wallpaper. It
+# goes into the initramfs below, so it shows the LUKS prompt.
+install -m0644 /usr/share/backgrounds/os_build/synthwave.png /usr/share/plymouth/themes/synthwave/background.png
+
 # k3d's runtime, its state reset at boot, kube.internal DNS, and updates.
 systemctl enable podman.socket podman-clean-transient.service kube-internal-dns.service uupd.timer
 systemctl disable rpm-ostreed-automatic.timer
