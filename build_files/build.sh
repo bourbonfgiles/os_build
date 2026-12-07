@@ -49,6 +49,32 @@ rpmkeys --list | awk '/manuelschneid3r|scottames|lionheartp/ {print $1}' | xargs
 # Albert starts with every GNOME login (Hyprland starts it from its own config).
 install -Dm0644 /usr/share/applications/albert.desktop /etc/xdg/autostart/albert.desktop
 
+# GDM's background is the wallpaper. GDM has no setting for it, so the rule
+# goes into GNOME Shell's theme, rebuilt from the package's own copy each build.
+dnf5 -y install glib2-devel
+theme=/usr/share/gnome-shell/gnome-shell-theme.gresource
+prefix=/org/gnome/shell/theme
+work=$(mktemp -d)
+echo "<gresources><gresource prefix=\"$prefix\">" >"$work/theme.xml"
+for res in $(gresource list "$theme"); do
+  gresource extract "$theme" "$res" >"$work/${res##*/}"
+  echo "<file>${res##*/}</file>" >>"$work/theme.xml"
+done
+echo '</gresource></gresources>' >>"$work/theme.xml"
+for css in "$work"/gnome-shell-{dark,light}.css; do
+  cat >>"$css" <<'CSS'
+
+#lockDialogGroup {
+  background: #16161d url("file:///usr/share/backgrounds/os_build/synthwave.png");
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center; }
+CSS
+done
+glib-compile-resources --sourcedir="$work" --target="$theme" "$work/theme.xml"
+rm -rf "$work"
+dnf5 -y remove glib2-devel
+
 # k3d's runtime, its state reset at boot, kube.internal DNS, and updates.
 systemctl enable podman.socket podman-clean-transient.service kube-internal-dns.service uupd.timer
 systemctl disable rpm-ostreed-automatic.timer
