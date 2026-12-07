@@ -61,6 +61,8 @@ missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 for f in back.png aux.png synthwave.frag.qsb; do
   [[ -s /usr/share/backgrounds/os_build/synthwave/$f ]] || fail "animated wallpaper's $f missing: Quickshell's desktop stays black"
 done
+grep -q 'GLSL 300 es' <<<"$(/usr/lib64/qt6/bin/qsb --dump /usr/share/backgrounds/os_build/synthwave/synthwave.frag.qsb)" ||
+  fail "wallpaper shader lacks GLSL ES 300: Qt can't draw it under Hyprland and the desktop stays black"
 grep -aq 'os_build/synthwave.png' /usr/share/gnome-shell/gnome-shell-theme.gresource ||
   fail "GNOME Shell theme lacks the GDM background rule: the login screen stays grey"
 for f in synthwave.script background.png; do
