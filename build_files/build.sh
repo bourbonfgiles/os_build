@@ -76,11 +76,12 @@ rm -rf "$work"
 dnf5 -y remove glib2-devel
 
 # The animated wallpaper's shader (dotfiles' Quickshell Wallpaper.qml), compiled
-# by this Qt's own qsb so the two always match: SPIR-V and desktop GLSL.
+# by this Qt's own qsb so the two always match: SPIR-V, desktop GLSL, and GLSL
+# ES 300, which Qt uses under Hyprland (ES 100 has no uint, which the shader uses).
 # qt6-qtshadertools stays: albert depends on it.
 dnf5 -y install qt6-qtshadertools
 wp=/usr/share/backgrounds/os_build/synthwave
-/usr/lib64/qt6/bin/qsb --glsl 330 -o "$wp/synthwave.frag.qsb" "$wp/synthwave.frag"
+/usr/lib64/qt6/bin/qsb --glsl "300 es,330" -o "$wp/synthwave.frag.qsb" "$wp/synthwave.frag"
 
 # The boot splash (Theme= in /etc/plymouth/plymouthd.conf), on the wallpaper. It
 # goes into the initramfs below, so it shows the LUKS prompt.
