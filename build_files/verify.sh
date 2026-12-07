@@ -60,6 +60,10 @@ missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 [[ -f /usr/share/backgrounds/os_build/synthwave.png ]] || fail "synthwave wallpaper missing: GDM and Hyprland show none"
 grep -aq 'os_build/synthwave.png' /usr/share/gnome-shell/gnome-shell-theme.gresource ||
   fail "GNOME Shell theme lacks the GDM background rule: the login screen stays grey"
+for f in synthwave.script background.png; do
+  grep -q "plymouth/themes/synthwave/$f" /tmp/files || fail "initramfs lacks the synthwave splash's $f: Fedora's grey splash shows"
+done
+grep -q 'plymouth/script.so' /tmp/files || fail "initramfs lacks Plymouth's script plugin: the synthwave splash can't run"
 
 # No third-party build repos may leak into the image.
 grep -rlsE 'manuelschneid3r|scottames|lionheartp|ublue-os:packages|fedora-steam' /etc/yum.repos.d &&

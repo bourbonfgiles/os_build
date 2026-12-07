@@ -1,0 +1,131 @@
+# Synthwave boot splash. build.sh copies the wallpaper in as background.png;
+# wallpaper/plymouth.py draws the other images.
+
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+Window.SetBackgroundTopColor(0.086, 0.086, 0.114);
+Window.SetBackgroundBottomColor(0.086, 0.086, 0.114);
+
+# The wallpaper, scaled to cover the screen and centred.
+bg.image = Image("background.png");
+scale = Math.Max(sw / bg.image.GetWidth(), sh / bg.image.GetHeight());
+bg.w = Math.Int(bg.image.GetWidth() * scale);
+bg.h = Math.Int(bg.image.GetHeight() * scale);
+bg.x = Window.GetX() + Math.Int((sw - bg.w) / 2);
+bg.y = Window.GetY() + Math.Int((sh - bg.h) / 2);
+bg.sprite = Sprite(bg.image.Scale(bg.w, bg.h));
+bg.sprite.SetPosition(bg.x, bg.y, -100);
+horizon = bg.y + Math.Int(bg.h * 0.6);  # as in wallpaper/synthwave.py
+
+# A streak sweeping left to right along the horizon.
+streak.image = Image("streak.png");
+streak.sprite = Sprite(streak.image);
+streak.y = horizon - Math.Int(streak.image.GetHeight() / 2);
+streak.x = -streak.image.GetWidth();
+streak.sprite.SetPosition(streak.x, streak.y, 1);
+
+fun refresh_callback()
+  {
+    streak.x += sw / 120;  # about 2.4 s a sweep at 50 frames a second
+    if (streak.x > sw)
+      streak.x = -streak.image.GetWidth();
+    streak.sprite.SetX(Window.GetX() + streak.x);
+  }
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Boot progress, low on the grid.
+track.image = Image("track.png");
+track.x = Window.GetX() + Math.Int((sw - track.image.GetWidth()) / 2);
+# 0.9 down, but clear of the password box and the prompt under it.
+track.y = Window.GetY() + Math.Int(Math.Max(sh * 0.9, sh * 0.74 + Image("box.png").GetHeight() / 2 + 44));
+track.sprite = Sprite(track.image);
+track.sprite.SetPosition(track.x, track.y, 2);
+fill.image = Image("progress.png");
+fill.sprite = Sprite();
+fill.sprite.SetPosition(track.x, track.y, 3);
+fill.w = 0;
+
+fun progress_callback(duration, progress)
+  {
+    w = Math.Int(fill.image.GetWidth() * progress);
+    if (w > 0 && w != fill.w)
+      {
+        fill.w = w;
+        fill.sprite.SetImage(fill.image.Scale(w, fill.image.GetHeight()));
+      }
+  }
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# Password (the LUKS prompt): a neon box below the horizon.
+box.image = Image("box.png");
+box.x = Window.GetX() + Math.Int((sw - box.image.GetWidth()) / 2);
+box.y = Window.GetY() + Math.Int(sh * 0.74 - box.image.GetHeight() / 2);
+box.sprite = Sprite(box.image);
+box.sprite.SetPosition(box.x, box.y, 10);
+box.sprite.SetOpacity(0);
+title.image = Image.Text("Disk password", 0.86, 0.84, 0.73, 1, "Sans 16");
+title.sprite = Sprite(title.image);
+title.sprite.SetPosition(box.x + Math.Int((box.image.GetWidth() - title.image.GetWidth()) / 2), box.y + 46, 11);
+title.sprite.SetOpacity(0);
+prompt.sprite = Sprite();
+bullet.image = Image("bullet.png");
+bullets = [];
+shown = 0;
+
+# systemd's prompt names the disk and is too long for the box: it goes below.
+fun show_prompt(text)
+  {
+    image = Image.Text(text, 0.45, 0.44, 0.41, 1, "Sans 11");
+    prompt.sprite.SetImage(image);
+    prompt.sprite.SetPosition(Window.GetX() + Math.Int((sw - image.GetWidth()) / 2), box.y + box.image.GetHeight() + 4, 11);
+    prompt.sprite.SetOpacity(1);
+    title.sprite.SetOpacity(1);
+  }
+
+fun display_password_callback(text, count)
+  {
+    box.sprite.SetOpacity(1);
+    show_prompt(text);
+    if (count > 24)
+      count = 24;
+    step = 22;
+    left = box.x + Math.Int((box.image.GetWidth() - (count - 1) * step - bullet.image.GetWidth()) / 2);
+    for (i = 0; i < count || i < shown; i++)
+      {
+        if (!bullets[i])
+          bullets[i] = Sprite(bullet.image);
+        bullets[i].SetPosition(left + i * step, box.y + 90, 11);
+        if (i < count)
+          bullets[i].SetOpacity(1);
+        else
+          bullets[i].SetOpacity(0);
+      }
+    global.shown = count;
+  }
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback()
+  {
+    box.sprite.SetOpacity(0);
+    prompt.sprite.SetOpacity(0);
+    title.sprite.SetOpacity(0);
+    for (i = 0; i < shown; i++)
+      bullets[i].SetOpacity(0);
+  }
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+# Messages from systemd, small along the bottom.
+message.sprite = Sprite();
+message.sprite.SetPosition(Window.GetX() + 40, Window.GetY() + sh - 60, 20);
+
+fun display_message_callback(text)
+  {
+    message.sprite.SetImage(Image.Text(text, 0.45, 0.44, 0.41, 1, "Sans 11"));
+  }
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+
+fun hide_message_callback(text)
+  {
+    message.sprite.SetImage(Image.Text("", 0, 0, 0, 0));
+  }
+Plymouth.SetHideMessageFunction(hide_message_callback);
