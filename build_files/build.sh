@@ -55,13 +55,17 @@ dnf5 -y install glib2-devel
 theme=/usr/share/gnome-shell/gnome-shell-theme.gresource
 prefix=/org/gnome/shell/theme
 work=$(mktemp -d)
+# Paths stay relative to the prefix, so files in subfolders keep their place.
+gresource list "$theme" >"$work/before.txt"
 echo "<gresources><gresource prefix=\"$prefix\">" >"$work/theme.xml"
-for res in $(gresource list "$theme"); do
-  gresource extract "$theme" "$res" >"$work/${res##*/}"
-  echo "<file>${res##*/}</file>" >>"$work/theme.xml"
-done
+while read -r res; do
+  rel=${res#"$prefix"/}
+  mkdir -p "$work/src/$(dirname "$rel")"
+  gresource extract "$theme" "$res" >"$work/src/$rel"
+  echo "<file>$rel</file>" >>"$work/theme.xml"
+done <"$work/before.txt"
 echo '</gresource></gresources>' >>"$work/theme.xml"
-for css in "$work"/gnome-shell-{dark,light}.css; do
+for css in "$work"/src/gnome-shell-{dark,light}.css; do
   cat >>"$css" <<'CSS'
 
 #lockDialogGroup {
@@ -71,7 +75,9 @@ for css in "$work"/gnome-shell-{dark,light}.css; do
   background-position: center; }
 CSS
 done
-glib-compile-resources --sourcedir="$work" --target="$theme" "$work/theme.xml"
+glib-compile-resources --sourcedir="$work/src" --target="$theme" "$work/theme.xml"
+# The rebuilt theme must hold exactly the files the package's did.
+diff <(sort "$work/before.txt") <(gresource list "$theme" | sort)
 rm -rf "$work"
 dnf5 -y remove glib2-devel
 
