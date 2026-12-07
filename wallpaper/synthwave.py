@@ -1,6 +1,12 @@
 # Synthwave wallpaper in Kanagawa Wave colours: a striped sun setting behind two
 # mountain ranges, over a glowing perspective grid. Needs Pillow and NumPy:
-#   python3 wallpaper/synthwave.py system_files/usr/share/backgrounds/os_build/synthwave.png 5120 1440
+#   python3 wallpaper/synthwave.py system_files/usr/share/backgrounds/os_build/synthwave.png 5120 1440 \
+#     system_files/usr/share/backgrounds/os_build/synthwave
+# The optional last argument, a folder, also gets the animated wallpaper's
+# layers: back.png, the scene without the sun's disc, stars, grid, horizon line
+# or vignette (synthwave.frag draws those), and aux.png: mountain cover (R) and
+# the far (G) and near (B) rims' glow.
+import os
 import random
 import sys
 
@@ -8,6 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 out, W, H = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+layers = sys.argv[4] if len(sys.argv) > 4 else None
 S = 2  # supersample, for smooth edges
 w, h = W * S, H * S
 rng = random.Random(7)
@@ -39,6 +46,7 @@ y = np.linspace(0, 1, HZ, dtype=np.float32)[:, None]
 sky = lerp(BG_DIM, lerp(BG, PURPLE * 0.55, 1), y ** 2.2)
 img = np.zeros((h, w, 3), np.float32)
 img[:HZ] = sky[:, None, :]
+back = img.copy()
 
 # Stars, sparser and dimmer towards the horizon.
 stars = Image.new('RGB', (w, h))
@@ -67,8 +75,8 @@ sun_layer = np.zeros((h, w, 3), np.float32)
 sun_layer[inside] = sun_col[inside]
 del dist, phase, gap_w, sun_col
 halo = Image.fromarray(np.clip(sun_layer * 0.9, 0, 255).astype(np.uint8))
-img = add_glow(img, halo, R * 0.35, 0.55)
-img = add_glow(img, halo, R * 0.9, 0.35)
+for b in (R * 0.35, 0.55), (R * 0.9, 0.35):
+    img, back = add_glow(img, halo, *b), add_glow(back, halo, *b)
 img[inside] = sun_layer[inside]
 del sun_layer, inside
 
@@ -90,7 +98,8 @@ def ridge(n, peak_h, count, seed, centre_dip=0.12):
     return list(np.clip(hts + jag, 0, None) * env * peak_h)
 
 
-def mountains(img, heights, fill, rim, rim_glow):
+def mountains(imgs, heights, fill, rim, rim_glow):
+    """Returns each image with the range over it, its cover and its rim's glow (0-1)."""
     n = len(heights) - 1
     poly = [(i * w / n, HZ - heights[i]) for i in range(n + 1)]
     mask = Image.new('L', (w, h))
@@ -99,20 +108,26 @@ def mountains(img, heights, fill, rim, rim_glow):
     # Shade from the rim down so the range reads as a solid shape.
     top = HZ - max(heights)
     shade = lerp(fill * 1.3, fill * 0.75, np.clip((yy[..., None] - top) / (HZ - top), 0, 1))
-    img = img * (1 - m) + shade * m
-    line = Image.new('RGB', (w, h))
-    ImageDraw.Draw(line).line(poly, fill=tuple(int(v) for v in rim), width=2 * S)
-    img = add_glow(img, line, 6 * S, rim_glow)
-    return np.maximum(img, np.asarray(line, np.float32) * 0.9)
+    line = Image.new('L', (w, h))
+    ImageDraw.Draw(line).line(poly, fill=255, width=2 * S)
+    lm = np.asarray(line, np.float32)[..., None] / 255
+    glow = np.asarray(line.filter(ImageFilter.GaussianBlur(6 * S)), np.float32)[..., None] / 255 * rim_glow
+    out = []
+    for im in imgs:
+        im = im * (1 - m) + shade * m + glow * rim
+        out.append(np.maximum(im, lm * rim * 0.9))
+    return out, m[..., 0], np.maximum(glow, lm * 0.9)[..., 0]
 
 
-img = mountains(img, ridge(1200, h * 0.32, 40, 3), lerp(BG, PURPLE, 0.3), PURPLE, 1.2)
-img = mountains(img, ridge(1200, h * 0.14, 30, 11, 0.02), BG_DIM * 1.05, BLUE, 1.0)
+(img, back), m1, g1 = mountains((img, back), ridge(1200, h * 0.32, 40, 3), lerp(BG, PURPLE, 0.3), PURPLE, 1.2)
+(img, back), m2, g2 = mountains((img, back), ridge(1200, h * 0.14, 30, 11, 0.02), BG_DIM * 1.05, BLUE, 1.0)
+aux = np.stack([np.maximum(m1, m2), g1, g2], -1)
+del m1, m2, g1, g2
 
 # Ground and grid: rows close in towards the horizon; columns fan out from the
 # vanishing point. Both brighten and turn from purple to blue as they near.
 gy = np.linspace(0, 1, h - HZ, dtype=np.float32)[:, None]
-img[HZ:] = lerp(BG_DIM * 0.9, BG, gy)[:, None, :]
+img[HZ:] = back[HZ:] = lerp(BG_DIM * 0.9, BG, gy)[:, None, :]
 grid = Image.new('RGB', (w, h))
 d = ImageDraw.Draw(grid)
 cam = 1.0
@@ -141,9 +156,20 @@ img = add_glow(img, hl, 10 * S, 1.2)
 img = np.maximum(img, np.asarray(hl, np.float32))
 refl = np.exp(-((xx - cx) / (R * 1.1)) ** 2) * np.exp(-np.clip(yy - HZ, 0, None) / (R * 0.5))
 img[HZ:] += (refl[HZ:, :, None] * ORANGE * 0.18)
+back[HZ:] += (refl[HZ:, :, None] * ORANGE * 0.18)
 
 # Vignette, then back to the target size.
 v = 1 - 0.35 * (((xx - cx) / (w / 2)) ** 2) * 0.5 - 0.25 * ((yy - h / 2) / (h / 2)) ** 2
 img *= v[..., None]
-Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS).save(out)
-print(out)
+
+
+def save(a, path):
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS).save(path)
+    print(path)
+
+
+save(img, out)
+if layers:
+    os.makedirs(layers, exist_ok=True)
+    save(back, os.path.join(layers, 'back.png'))
+    save(aux * 255, os.path.join(layers, 'aux.png'))

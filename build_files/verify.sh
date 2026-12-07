@@ -58,6 +58,9 @@ missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 [[ $missing -eq 0 ]] || fail "albert has $missing missing libraries"
 [[ -f /etc/xdg/autostart/albert.desktop ]] || fail "albert autostart entry missing"
 [[ -f /usr/share/backgrounds/os_build/synthwave.png ]] || fail "synthwave wallpaper missing: GDM and Hyprland show none"
+for f in back.png aux.png synthwave.frag.qsb; do
+  [[ -s /usr/share/backgrounds/os_build/synthwave/$f ]] || fail "animated wallpaper's $f missing: Quickshell's desktop stays black"
+done
 grep -aq 'os_build/synthwave.png' /usr/share/gnome-shell/gnome-shell-theme.gresource ||
   fail "GNOME Shell theme lacks the GDM background rule: the login screen stays grey"
 for f in synthwave.script background.png; do
