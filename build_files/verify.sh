@@ -77,6 +77,8 @@ done
 grep -qF '10.89.0.250' /usr/lib/systemd/system/kube-internal-dns.service ||
   fail "kube-internal-dns.service doesn't point at 10.89.0.250: kube.internal won't reach the cluster's BIND"
 [[ -f /usr/lib/systemd/resolved.conf.d/dns-over-tls.conf ]] || fail "DNS-over-TLS drop-in missing"
+grep -qx 'HandlePowerKey=ignore' /usr/lib/systemd/logind.conf.d/power-key.conf 2>/dev/null ||
+  fail "power key not ignored by logind: a press powers the PC off under Hyprland"
 jq -e '.name == "podman" and .dns_enabled' /etc/containers/networks/podman.json >/dev/null ||
   fail "default podman network has no DNS: rootful containers query Cloudflare in plain text"
 

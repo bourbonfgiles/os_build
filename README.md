@@ -16,7 +16,7 @@
 | `build_files/packages` | Packages added to the base |
 | `build_files/build.sh` | Installs NVIDIA, then `packages` from build-only repos; removes Firefox, GNOME Software and the first-boot screens; Albert autostart; enables units and `uupd`; adds the signature policy; rebuilds the initramfs |
 | `build_files/verify.sh` | Fails the build if the image wouldn't boot, verify updates, or ship what it should |
-| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton), inotify instance limit raised (k3d) |
+| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton), inotify instance limit raised (k3d), power button ignored by logind (a press only wakes the screens, for the KVM) |
 | `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push every tag and sign each digest |
 | `.github/renovate.json5` | Bumps both base digests in one PR, automerges on green |
 
