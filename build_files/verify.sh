@@ -57,6 +57,9 @@ done
 missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 [[ $missing -eq 0 ]] || fail "albert has $missing missing libraries"
 [[ -f /etc/xdg/autostart/albert.desktop ]] || fail "albert autostart entry missing"
+[[ -f /usr/share/backgrounds/os_build/synthwave.png ]] || fail "synthwave wallpaper missing: GDM and Hyprland show none"
+grep -aq 'os_build/synthwave.png' /usr/share/gnome-shell/gnome-shell-theme.gresource ||
+  fail "GNOME Shell theme lacks the GDM background rule: the login screen stays grey"
 
 # No third-party build repos may leak into the image.
 grep -rlsE 'manuelschneid3r|scottames|lionheartp|ublue-os:packages|fedora-steam' /etc/yum.repos.d &&
