@@ -52,6 +52,20 @@ jobs:
             --label "org.opencontainers.image.version=latest.$(date +%Y%m%d)-${sha}" \
             .
 
+      # The dotfiles' Hyprland config must load on this image's Hyprland.
+      - name: Verify the dotfiles' Hyprland config
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 https://github.com/bourbonfgiles/dotfiles "$RUNNER_TEMP/dotfiles"
+          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$RUNNER_TEMP/bin"
+          : > "$RUNNER_TEMP/empty.toml"
+          "$RUNNER_TEMP/bin/chezmoi" --source "$RUNNER_TEMP/dotfiles" --config "$RUNNER_TEMP/empty.toml" \
+            execute-template < "$RUNNER_TEMP/dotfiles/home/dot_config/hypr/hyprland.lua.tmpl" > "$RUNNER_TEMP/hyprland.lua"
+          # Hyprland refuses to run as root.
+          podman run --rm --pull=never --user 65534:65534 -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp \
+            -v "$RUNNER_TEMP/hyprland.lua:/hyprland.lua:ro" "localhost/${IMAGE_NAME}:latest" \
+            Hyprland --verify-config -c /hyprland.lua
+
       # Splits the image into layers by package, so updates download less.
       - name: Rechunk
         run: |
