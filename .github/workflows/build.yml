@@ -170,8 +170,9 @@ jobs:
           done
 
       # Every package in the image, COPR versions included, as an SPDX SBOM
-      # signed with the same key and attached to each digest. Not in the
-      # transparency log: a whole OS's SBOM is too big for Rekor.
+      # signed with the same key and attached to each digest. Packages only:
+      # every RPM's file list makes it bigger than cosign will download
+      # (128 MiB). Not in the transparency log: still too big for Rekor.
       - name: Attest SBOM
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
@@ -191,7 +192,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" syft
           sbom="$RUNNER_TEMP/sbom.spdx.json"
           read -r first _ <<< "${DIGESTS}"
-          "$RUNNER_TEMP/bin/syft" scan "registry:${IMAGE_REGISTRY}/${IMAGE_NAME}@${first}" -q -o "spdx-json=${sbom}"
+          "$RUNNER_TEMP/bin/syft" scan "registry:${IMAGE_REGISTRY}/${IMAGE_NAME}@${first}" -q -o "spdx-json=${sbom}.full"
+          jq 'del(.files) | .relationships |= map(select(.relationshipType != "CONTAINS"))' \
+            "${sbom}.full" > "${sbom}"
+          ls -l "${sbom}.full" "${sbom}"
           for digest in ${DIGESTS}; do
             ref="${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
             cosign attest -y --new-bundle-format=false --use-signing-config=false --tlog-upload=false \
