@@ -165,10 +165,15 @@ jobs:
           set -euo pipefail
           # rpm-ostree only verifies the old bundle format:
           # https://github.com/coreos/rpm-ostree/issues/5509
-          # Then verified with the key each machine trusts.
+          # Rekor sometimes times out: up to three tries, a minute apart. Then
+          # verified with the key each machine trusts.
           for digest in ${DIGESTS}; do
             ref="${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
-            cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${ref}"
+            for try in 1 2 3; do
+              cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${ref}" && break
+              (( try < 3 )) || exit 1
+              sleep 60
+            done
             cosign verify --key system_files/etc/pki/containers/os_build.pub "${ref}" > /dev/null
           done
 
