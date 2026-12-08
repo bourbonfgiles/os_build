@@ -165,8 +165,11 @@ jobs:
           set -euo pipefail
           # rpm-ostree only verifies the old bundle format:
           # https://github.com/coreos/rpm-ostree/issues/5509
+          # Then verified with the key each machine trusts.
           for digest in ${DIGESTS}; do
-            cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
+            ref="${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
+            cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${ref}"
+            cosign verify --key system_files/etc/pki/containers/os_build.pub "${ref}" > /dev/null
           done
 
       # Every package in the image, COPR versions included, as an SPDX SBOM
