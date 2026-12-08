@@ -33,6 +33,11 @@ rpm -q kmod-nvidia >/dev/null || fail "kmod-nvidia missing: no NVIDIA driver"
   fail "kmod-nvidia and nvidia-driver versions differ: the GPU will not initialise"
 grep -q '/nvidia\.ko' /tmp/files ||
   fail "initramfs lacks nvidia.ko: no early KMS, so the LUKS prompt and GDM may not show"
+nvver=$(rpm -q --qf '%{VERSION}' kmod-nvidia)
+grep -q "firmware/nvidia/$nvver/gsp_ga10x.bin" /tmp/files ||
+  fail "initramfs lacks NVIDIA's GSP firmware for $nvver: nvidia.ko can't start the GPU, so the LUKS prompt may not show"
+grep -qE 'drm/nouveau/|firmware/(amdgpu|radeon|i915|xe)/' /tmp/files &&
+  fail "initramfs has nouveau or another vendor's GPU firmware: 90-os_build-gpu.conf no longer applies (~140 MB more for GRUB to load)"
 
 # Windows games: Proton uses /dev/ntsync, which needs the module loaded at boot.
 modinfo -k "$kver" ntsync >/dev/null 2>&1 || fail "kernel $kver has no ntsync module"
@@ -41,6 +46,9 @@ grep -qx ntsync /usr/lib/modules-load.d/ntsync.conf || fail "ntsync is not loade
 # k3d on rootful Podman exhausts root's inotify instances at Fedora's 128.
 grep -qx 'fs.inotify.max_user_instances = 8192' /usr/lib/sysctl.d/60-inotify.conf ||
   fail "inotify instance limit not raised: sudo fails with \"Too many open files\" once k3d runs"
+
+grep -qx 'kernel.sysrq = 176' /usr/lib/sysctl.d/60-sysrq.conf ||
+  fail "SysRq not set to 176: Alt+PrtSc+S, U, B can't reboot cleanly after a freeze"
 
 # BCC compiles against the running kernel's headers.
 [[ $(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-devel-matched 2>/dev/null) == "$kver" ]] ||
