@@ -167,3 +167,31 @@ jobs:
           for digest in ${DIGESTS}; do
             cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
           done
+
+      # Every package in the image, COPR versions included, as an SPDX SBOM
+      # signed with the same key and attached to each digest. Not in the
+      # transparency log: a whole OS's SBOM is too big for Rekor.
+      - name: Attest SBOM
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          SYFT_VERSION: 1.57.2
+          SYFT_SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          DIGESTS: ${{ steps.push-image.outputs.digests }}
+        run: |
+          set -euo pipefail
+          tarball="syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/$tarball"
+          echo "${SYFT_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" syft
+          sbom="$RUNNER_TEMP/sbom.spdx.json"
+          read -r first _ <<< "${DIGESTS}"
+          "$RUNNER_TEMP/bin/syft" scan "registry:${IMAGE_REGISTRY}/${IMAGE_NAME}@${first}" -q -o "spdx-json=${sbom}"
+          for digest in ${DIGESTS}; do
+            ref="${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
+            cosign attest -y --new-bundle-format=false --use-signing-config=false --tlog-upload=false \
+              --key env://COSIGN_PRIVATE_KEY --type spdxjson --predicate "${sbom}" "${ref}"
+            cosign verify-attestation --key cosign.pub --type spdxjson --insecure-ignore-tlog=true "${ref}" > /dev/null
+          done

@@ -16,8 +16,8 @@
 | `build_files/packages` | Packages added to the base |
 | `build_files/build.sh` | Installs NVIDIA, then `packages` from build-only repos; removes Firefox, GNOME Software and the first-boot screens; Albert autostart; enables units and `uupd`; adds the signature policy; rebuilds the initramfs |
 | `build_files/verify.sh` | Fails the build if the image wouldn't boot, verify updates, or ship what it should |
-| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton), inotify instance limit raised (k3d), SysRq S/U/B (Alt+PrtSc, safe reboot after a freeze), initramfs without nouveau or other GPU vendors' firmware, power button ignored by logind (a press only wakes the screens, for the KVM) |
-| `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push every tag and sign each digest |
+| `system_files/` | Copied onto `/`: cosign public key, DNS over TLS, DNS-enabled default `podman` network, rootful `podman.socket` for `wheel`, Podman's state reset at boot before `uupd`, `k8s-file` logging for every Podman container (for k3d), `kube.internal` DNS, `ntsync` loaded at boot (Proton), inotify instance limit raised (k3d), SysRq S/U/B (Alt+PrtSc, safe reboot after a freeze), initramfs without nouveau or other GPU vendors' firmware |
+| `.github/workflows/build.yml` | Build, rechunk, tag; on `main` push every tag, sign each digest and attach a signed SPDX SBOM |
 | `.github/renovate.json5` | Bumps both base digests in one PR, automerges on green |
 
 ## Rules
@@ -40,6 +40,17 @@
 
 The key in `SIGNING_SECRET` signs every image; each machine trusts the public
 half in `system_files/etc/pki/containers/os_build.pub`.
+
+### What an image contains
+
+Each digest carries an SBOM signed with the same key: every package and its
+version, COPR packages included. To list them for the image you run:
+
+```bash
+cosign verify-attestation --key cosign.pub --type spdxjson --insecure-ignore-tlog=true \
+  ghcr.io/bourbonfgiles/os_build@"$(sudo bootc status --json | jq -r .status.booted.image.imageDigest)" \
+  | jq -r .payload | base64 -d | jq -r '.predicate.packages[] | "\(.name) \(.versionInfo)"' | sort
+```
 
 ### Rotate
 
