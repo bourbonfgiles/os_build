@@ -60,16 +60,17 @@ jobs:
       # them against that image), so it warns and goes on, and base-image
       # updates aren't held up by a bad dotfiles commit.
       - name: Verify the dotfiles' Hyprland config
-        env:
-          CHEZMOI_VERSION: 2.74.2
-          CHEZMOI_SHA256: 5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb
         run: |
           set -euxo pipefail
           git clone --depth 1 https://github.com/bourbonfgiles/dotfiles "$RUNNER_TEMP/dotfiles"
-          tarball="chezmoi_${CHEZMOI_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
-            "https://github.com/twpayne/chezmoi/releases/download/v${CHEZMOI_VERSION}/$tarball"
-          echo "${CHEZMOI_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          # The latest chezmoi, checked against its published checksums
+          url=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/twpayne/chezmoi/releases/latest)
+          tag=${url##*/}
+          base="https://github.com/twpayne/chezmoi/releases/download/$tag"
+          tarball="chezmoi_${tag#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "$base/$tarball"
+          curl -fsSL "$base/chezmoi_${tag#v}_checksums.txt" | grep " $tarball\$" \
+            | (cd "$RUNNER_TEMP" && sha256sum -c -)
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" chezmoi
           : > "$RUNNER_TEMP/empty.toml"
@@ -174,16 +175,18 @@ jobs:
       - name: Attest SBOM
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
-          SYFT_VERSION: 1.57.2
-          SYFT_SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           DIGESTS: ${{ steps.push-image.outputs.digests }}
         run: |
           set -euo pipefail
-          tarball="syft_${SYFT_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
-            "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/$tarball"
-          echo "${SYFT_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          # The latest syft, checked against its published checksums
+          url=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/anchore/syft/releases/latest)
+          tag=${url##*/}
+          base="https://github.com/anchore/syft/releases/download/$tag"
+          tarball="syft_${tag#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "$base/$tarball"
+          curl -fsSL "$base/syft_${tag#v}_checksums.txt" | grep " $tarball\$" \
+            | (cd "$RUNNER_TEMP" && sha256sum -c -)
           mkdir -p "$RUNNER_TEMP/bin"
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bin" syft
           sbom="$RUNNER_TEMP/sbom.spdx.json"
