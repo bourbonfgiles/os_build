@@ -4,7 +4,7 @@ COPY system_files /system_files
 
 # NVIDIA's open kernel module and driver, prebuilt for the base's exact kernel.
 # Both digests move together (Renovate groups them); verify.sh fails a mismatch.
-FROM ghcr.io/ublue-os/akmods-nvidia-open:main-45@sha256:d4009ae45e9aab43ef30e37f283b55a190c15cf6b8ebc04d7ab03e4f11ec75bb AS nvidia
+FROM ghcr.io/ublue-os/akmods-nvidia-open:main-45@sha256:6adcd89d8c408002bbaf50b37adf2bd855687467d17f4b6d58fbad9aad219387 AS nvidia
 
 FROM ghcr.io/ublue-os/silverblue-main:45@sha256:d4886aacda2845a33a3eda142d6d56aa7d5d519ce00ac2f1f662921336a6b567
 
