@@ -24,7 +24,8 @@
 
 - Repos `build.sh` adds exist only during the build: Albert's OBS repo (`Fedora_$releasever`, never Rawhide), the Ghostty, Hyprland (`lionheartp/Hyprland`) and `ublue-os/packages` (uupd) COPRs, and negativo17's Steam repo. The base's own repos (negativo17 multimedia, Universal Blue's) stay.
 - The base and NVIDIA images move together: `nvidia.ko` is built for one exact kernel.
-- The image is trusted by its cosign key; the default policy stays `reject`.
+- The image is trusted by its cosign key. CI checks both base images against Universal Blue's (`ublue-os.pub`) before building.
+- On the machine, only this image, Universal Blue's, toolbx's and Red Hat's need a signature; other registries are accepted unsigned.
 - Steam stays native.
 
 ## Changes
@@ -33,8 +34,20 @@
 |---|---|
 | Add or remove a package | Edit `build_files/packages` → PR → merge |
 | Update now | `sudo bootc upgrade` |
-| Roll back | `sudo bootc rollback`, or the previous GRUB entry |
+| Roll back | `sudo bootc rollback`, or the previous GRUB entry. The next update brings the same image back: [stay on a good one](#stay-on-a-good-image) until it's fixed |
 | Fedora 46 | PR both `45` tags → `46` (`silverblue-main:46`, `akmods-nvidia-open:main-46`). Red usually means Albert's OBS or a COPR has no Fedora 46 build yet |
+
+### Stay on a good image
+
+`uupd` updates to `latest` every day, which undoes a rollback. Follow a dated
+tag instead (`<date>-<commit>`, on the package's page on GitHub):
+
+```bash
+sudo bootc switch --enforce-container-sigpolicy ghcr.io/bourbonfgiles/os_build:<date>-<commit>
+```
+
+Switch back to `:latest` the same way once it's fixed. To keep a deployment
+that works whatever later updates do, pin it: `sudo ostree admin pin 0`.
 
 ## Cosign key
 
@@ -64,7 +77,9 @@ cosign verify-attestation --key cosign.pub --type spdxjson --insecure-ignore-tlo
 2. Put the new `cosign.pub` in the repo root and in
    `system_files/etc/pki/containers/os_build.pub`.
 3. `gh secret set SIGNING_SECRET < cosign.key`, then merge.
-4. Each machine rejects the new signature, so repeat install steps 3 and 4.
+4. Each machine still trusts the old key and rejects the new signature. Copy
+   the new `os_build.pub` over `/etc/pki/containers/os_build.pub` on each, then
+   `sudo bootc upgrade`.
 
 > [!IMPORTANT]
 > Keep `cosign.key` offline, never in the repo.
@@ -75,8 +90,8 @@ cosign verify-attestation --key cosign.pub --type spdxjson --insecure-ignore-tlo
 2. Rotate as for a lost key, at once.
 3. Check the GHCR package versions and Actions runs for images CI didn't
    build.
-4. Repeat install steps 3 and 4 only for a digest you've traced to your own run,
-   then re-enable the timer.
+4. Once you've traced the new image to your own run, put the new key on each
+   machine as for a lost key, then re-enable the timer.
 
 ## Install
 

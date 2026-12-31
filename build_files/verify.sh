@@ -10,6 +10,7 @@ kver=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | head -1)
 initramfs=/usr/lib/modules/$kver/initramfs.img
 
 # Encryption: the initramfs can unlock the system drive.
+[[ -s /usr/lib/modules/$kver/vmlinuz ]] || fail "no vmlinuz for kernel $kver: the machine will not boot"
 [[ -f $initramfs ]] || fail "no initramfs for kernel $kver: the machine will not boot"
 lsinitrd -m "$initramfs" >/tmp/modules 2>/dev/null
 for module in crypt systemd-cryptsetup btrfs; do
@@ -61,6 +62,7 @@ done
 for package in firefox gnome-software gnome-tour gnome-initial-setup ublue-os-update-services; do
   rpm -q "$package" >/dev/null && fail "package $package should have been removed"
 done
+systemctl is-enabled -q gdm.service || fail "gdm.service is not enabled: no graphical login"
 [[ -f /usr/share/wayland-sessions/hyprland.desktop ]] || fail "no Hyprland session: GDM will not offer it"
 missing=$(ldd /usr/bin/albert 2>/dev/null | grep -c 'not found')
 [[ $missing -eq 0 ]] || fail "albert has $missing missing libraries"
@@ -89,7 +91,7 @@ for unit in podman.socket podman-clean-transient.service kube-internal-dns.servi
 done
 grep -qF '10.89.0.250' /usr/lib/systemd/system/kube-internal-dns.service ||
   fail "kube-internal-dns.service doesn't point at 10.89.0.250: kube.internal won't reach the cluster's BIND"
-[[ -f /usr/lib/systemd/resolved.conf.d/dns-over-tls.conf ]] || fail "DNS-over-TLS drop-in missing"
+grep -qx 'DNSOverTLS=yes' /usr/lib/systemd/resolved.conf.d/dns-over-tls.conf || fail "DNS over TLS is not on"
 # The power key is logind's everywhere; the dotfiles' power-key-inhibit.service
 # holds it only while Hyprland runs, so GDM and the console keep a clean shutdown.
 ! grep -rqs '^HandlePowerKey=' /usr/lib/systemd/logind.conf.d /etc/systemd/logind.conf.d ||
@@ -105,9 +107,10 @@ systemctl is-enabled -q rpm-ostreed-automatic.timer && fail "rpm-ostreed-automat
 jq -e --arg img "$IMAGE" '.transports.docker[$img][0].type == "sigstoreSigned"' \
   /etc/containers/policy.json >/dev/null || fail "policy.json has no sigstoreSigned entry for $IMAGE: updates cannot be verified"
 key=$(jq -r --arg img "$IMAGE" '.transports.docker[$img][0].keyPath' /etc/containers/policy.json)
-[[ -s $key ]] || fail "signing public key $key missing: updates cannot be verified"
-jq -e '.default[0].type == "reject"' /etc/containers/policy.json >/dev/null ||
-  fail "default image policy is no longer reject"
+cmp -s "$key" /ctx/system_files/etc/pki/containers/os_build.pub ||
+  fail "signing public key $key is missing or not this repo's: every later update would be refused"
+grep -q 'use-sigstore-attachments: true' <<<"$(grep -A1 -F "$IMAGE:" /etc/containers/registries.d/os_build.yaml)" ||
+  fail "registries.d doesn't read signatures attached to $IMAGE: every later update would be refused"
 
 if ((failures)); then
   echo "$failures verify check(s) failed" >&2

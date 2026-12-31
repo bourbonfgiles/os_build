@@ -20,7 +20,8 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never on main: a run cancelled after its push leaves latest unsigned.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build_push:
@@ -40,6 +41,21 @@ jobs:
 
       - name: Maximize build space
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.7'
+
+      # A pinned digest only proves which image was built from, not who made it.
+      - name: Verify the base images' signatures
+        run: |
+          set -euo pipefail
+          refs=$(sed -nE 's/^FROM (ghcr\.io\/ublue-os\/[^ ]+).*/\1/p' Containerfile)
+          [[ $(wc -l <<< "$refs") -eq 2 ]] || { echo "::error::expected two base images, found: $refs"; exit 1; }
+          for ref in $refs; do
+            cosign verify --key ublue-os.pub "$ref" > /dev/null
+          done
 
       - name: Build image
         run: |
@@ -149,12 +165,6 @@ jobs:
           push latest
           echo "digests=$(printf '%s\n' "${digests[@]}" | sort -u | xargs)" >> "$GITHUB_OUTPUT"
 
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        with:
-          cosign-release: 'v3.1.7'
-
       - name: Sign container image
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
@@ -181,10 +191,9 @@ jobs:
       # signed with the same key and attached to each digest. Packages only:
       # every RPM's file list makes it bigger than cosign will download
       # (128 MiB). Not in the transparency log: still too big for Rekor.
-      - name: Attest SBOM
+      - name: Generate SBOM
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           DIGESTS: ${{ steps.push-image.outputs.digests }}
         run: |
           set -euo pipefail
@@ -204,6 +213,16 @@ jobs:
           jq 'del(.files) | .relationships |= map(select(.relationshipType != "CONTAINS"))' \
             "${sbom}.full" > "${sbom}"
           ls -l "${sbom}.full" "${sbom}"
+
+      # Apart from the step above, so syft never sees the signing key.
+      - name: Attest SBOM
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          DIGESTS: ${{ steps.push-image.outputs.digests }}
+        run: |
+          set -euo pipefail
+          sbom="$RUNNER_TEMP/sbom.spdx.json"
           for digest in ${DIGESTS}; do
             ref="${IMAGE_REGISTRY}/${IMAGE_NAME}@${digest}"
             cosign attest -y --new-bundle-format=false --use-signing-config=false --tlog-upload=false \
