@@ -120,6 +120,7 @@ Start with `sudo bootc status` and `journalctl -u uupd -b`.
 | Symptom | Cause | Fix |
 |---|---|---|
 | CI: `Could not depsolve` … `nothing provides libQt6Core…` | A repo built for a newer Fedora than the base | Point it at `Fedora_$releasever`, or wait |
+| CI: `mesa-… .i686 conflicts with file from package mesa-… .x86_64` | The pinned base is older than the RPM repos | Merge Renovate's base images PR, or bump both digests by hand |
 | CI: `VERIFY FAILED: …` | A guard caught a broken image | Fix the cause, never the check |
 | CI: `Lint warning:` / `Lint error:` | Files left in `/run`, `/tmp` or `/var` | `tmpfs` mount for that path in the `Containerfile` |
 | `Cannot connect to the Docker daemon` | `podman.socket` down, or not in `wheel` | `systemctl status podman.socket` |
