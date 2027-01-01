@@ -6,7 +6,7 @@ COPY system_files /system_files
 # Both digests move together (Renovate groups them); verify.sh fails a mismatch.
 FROM ghcr.io/ublue-os/akmods-nvidia-open:main-45@sha256:87144623ccd0d9e89b7c11bf5069e2aa586e39c421da1ccc2c7adca7e47ec90b AS nvidia
 
-FROM ghcr.io/ublue-os/silverblue-main:45@sha256:0ba24b2ea762e88236408da3849aaec410ed33081c92324ccf0b0986486f165d
+FROM ghcr.io/ublue-os/silverblue-main:45@sha256:af6ab7f58cc22b1dd31f4782ea29bc67226c8edcfb6cdc16dc49980eceaaaa3e
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
